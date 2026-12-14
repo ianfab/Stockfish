@@ -802,6 +802,7 @@ Value Search::Worker::search(
     Move  move, excludedMove, bestMove;
     Depth extension, newDepth;
     Value bestValue, value, eval, maxValue, probCutBeta;
+    Square threatSq = SQ_NONE;
     bool  givesCheck, improving, priorCapture, opponentWorsening;
     bool  capture, ttCapture;
     int   priorReduction, staticEvalDiff;
@@ -1083,6 +1084,15 @@ Value Search::Worker::search(
         do_null_move(pos, ss);
 
         Value nullValue = -search<NonPV>(pos, ss + 1, -beta, -beta + 1, depth - R, false);
+
+        // If the null move fails low, the opponent's best reply is a threat
+        if (nullValue < beta)
+        {
+            Move tm = std::get<1>(tt.probe(pos.key())).move;
+            if (tm && pos.piece_on(tm.to_sq()) != NO_PIECE
+                && color_of(pos.piece_on(tm.to_sq())) == us)
+                threatSq = tm.to_sq();
+        }
 
         undo_null_move(pos);
 
@@ -1393,6 +1403,10 @@ moves_loop:  // When in check, search starts here
 
             // Base reduction offset to compensate for other tweaks
             r += 696;
+
+            // Less reduction when moving away a piece attacked by the null move threat
+            if (!capture && move.from_sq() == threatSq)
+                r -= 1024;
 
             r -= moveCount * 70;
             r -= std::abs(correctionValue) / 25622;
