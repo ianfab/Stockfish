@@ -809,6 +809,8 @@ Value Search::Worker::search(
 
     SearchedList capturesSearched;
     SearchedList quietsSearched;
+    int          searchedCnt  = 0;
+    Value        bestSearched = -VALUE_INFINITE;
 
     // Step 1. Initialize node
     ss->inCheck   = pos.checkers();
@@ -1207,6 +1209,11 @@ moves_loop:  // When in check, search starts here
 
         ss->moveCount = ++moveCount;
 
+        // After a few searched moves, lower the futility base towards the best value seen so far
+        Value futilityBase = ss->staticEval;
+        if (searchedCnt >= 3 && !ss->inCheck && bestSearched < ss->staticEval)
+            futilityBase += 96 * std::max(int(bestSearched - ss->staticEval), -200) / 256;
+
         if (rootNode && is_mainthread() && nodes > NODES_LIMIT_OUTPUT)
             main_manager()->updates.onIter(
               {depth, UCIEngine::move(move, pos.is_chess960()), moveCount + pvIdx});
@@ -1252,7 +1259,7 @@ moves_loop:  // When in check, search starts here
                 // Futility pruning for captures
                 if (!givesCheck && lmrDepth < 8)
                 {
-                    Value futilityValue = ss->staticEval + 234 + 238 * lmrDepth
+                    Value futilityValue = futilityBase + 234 + 238 * lmrDepth
                                         + PieceValue[capturedPiece] + 117 * captHist / 1024;
 
                     if (futilityValue <= alpha)
@@ -1283,7 +1290,7 @@ moves_loop:  // When in check, search starts here
                 lmrDepth += history / lmr_divisor(depth);
 
                 Value futilityValue =
-                  ss->staticEval + 112 * lmrDepth + 86 * (ss->staticEval > alpha) + 152;
+                  futilityBase + 112 * lmrDepth + 86 * (futilityBase > alpha) + 152;
 
                 // Futility pruning: parent node
                 // (*Scaler): Generally, more frequent futility pruning scales well
@@ -1504,6 +1511,9 @@ moves_loop:  // When in check, search starts here
 
         // Step 21. Undo move
         undo_move(pos, move);
+
+        ++searchedCnt;
+        bestSearched = std::max(bestSearched, value);
 
         assert(value > -VALUE_INFINITE && value < VALUE_INFINITE);
 
