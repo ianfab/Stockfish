@@ -1190,6 +1190,19 @@ moves_loop:  // When in check, search starts here
 
     int moveCount = 0;
 
+    // Can we win the piece the opponent just moved (SEE with our cheapest attacker)?
+    bool prevHangs = false;
+    if (!ss->inCheck && prevSq != SQ_NONE && (ss - 1)->currentMove.type_of() == NORMAL)
+    {
+        Bitboard att = pos.attackers_to(prevSq) & pos.pieces(us);
+        for (PieceType pt : {PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING})
+            if (Bitboard b = att & pos.pieces(pt))
+            {
+                prevHangs = pos.see_ge(Move(lsb(b), prevSq), 1);
+                break;
+            }
+    }
+
     // Step 14. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
     while ((move = mp.next_move()) != Move::none())
@@ -1396,6 +1409,10 @@ moves_loop:  // When in check, search starts here
 
             r -= moveCount * 70;
             r -= std::abs(correctionValue) / 25622;
+
+            // Quiet moves are less likely best if the opponent's last move left material hanging
+            if (prevHangs && !capture && !givesCheck)
+                r += 1024;
 
             // Increase reduction for cut nodes
             if (cutNode)
