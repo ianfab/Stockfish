@@ -155,6 +155,12 @@ void update_all_stats(const Position& pos,
                       SearchedList&   capturesSearched,
                       Depth           depth,
                       Move            ttMove);
+void update_capture_histories(const Position&     pos,
+                              Search::Worker&     workerThread,
+                              Move                bestCapture,
+                              const SearchedList& capturesSearched,
+                              int                 bonus,
+                              int                 malus);
 
 // Detect shuffling moves in order to limit search explosions. This code was
 // added in #6447 as non-regression, and so its parameters should not be tuned.
@@ -1136,6 +1142,7 @@ Value Search::Worker::search(
 
         MovePicker mp(pos, ttData.move, probCutBeta - ss->staticEval, &captureHistory);
         Depth      probCutDepth = depth - (improving ? 5 : 3);
+        SearchedList probCutCaptures;
 
         while ((move = mp.next_move()) != Move::none())
         {
@@ -1160,6 +1167,15 @@ Value Search::Worker::search(
 
             if (value >= probCutBeta)
             {
+                // Update capture history for the ProbCut cutoff
+                if (!is_decisive(value))
+                {
+                    const int d = std::max(probCutDepth + 1, 1);
+                    update_capture_histories(pos, *this, move, probCutCaptures,
+                                             std::min(133 * d - 85, 1379),
+                                             std::min(968 * d - 235, 2244));
+                }
+
                 // Save ProbCut data into transposition table
                 ttWriter.write(posKey, value_to_tt(value, ss->ply), ss->ttPv, BOUND_LOWER,
                                probCutDepth + 1, move, unadjustedStaticEval, tt.generation());
@@ -1167,6 +1183,8 @@ Value Search::Worker::search(
                 if (!is_decisive(value))
                     return value - (probCutBeta - beta);
             }
+            else if (probCutCaptures.size() < SEARCHEDLIST_CAPACITY)
+                probCutCaptures.push_back(move);
         }
     }
 
@@ -2033,9 +2051,6 @@ void update_all_stats(const Position& pos,
                       Depth           depth,
                       Move            ttMove) {
 
-    CapturePieceToHistory& captureHistory = workerThread.captureHistory;
-    const Bitboard         threats        = pos.threats_by(ALL_PIECES);
-
     int bonus = std::min(133 * depth - 85, 1379) + 378 * (bestMove == ttMove)
               + 38 * (ss - 1)->statScore / 1024;
     int malus = std::min(968 * depth - 235, 2244);
@@ -2044,7 +2059,9 @@ void update_all_stats(const Position& pos,
     // can overflow on 32-bit platforms which would change the bench signature
     bonus += int(bonus * u64(quietsSearched.size() + capturesSearched.size()) / 256);
 
-    if (!pos.capture_stage(bestMove))
+    const bool bestIsCapture = pos.capture_stage(bestMove);
+
+    if (!bestIsCapture)
     {
         update_quiet_histories(pos, ss, workerThread, bestMove, bonus * 903 / 1024);
 
@@ -2056,18 +2073,34 @@ void update_all_stats(const Position& pos,
             update_quiet_histories(pos, ss, workerThread, move, -actualMalus);
         }
     }
-    else
-    {
-        // Increase stats for the best move in case it was a capture move
-        capture_entry(captureHistory, pos, bestMove, threats) << bonus * 1423 / 1024;
-    }
 
     // Extra penalty for a quiet early move that was not a TT move in
     // previous ply when it gets refuted.
     if ((ss - 1)->moveCount == 1 + (ss - 1)->ttHit && !pos.captured_piece())
         update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq, -malus * 704 / 1024);
 
-    // Decrease stats for all non-best capture moves
+    // Increase stats for the best move in case it was a capture move and
+    // decrease stats for all non-best capture moves
+    update_capture_histories(pos, workerThread, bestIsCapture ? bestMove : Move::none(),
+                             capturesSearched, bonus, malus);
+}
+
+
+// Updates the capture history: bonus for the best capture (if any),
+// malus for all other captures searched.
+void update_capture_histories(const Position&     pos,
+                              Search::Worker&     workerThread,
+                              Move                bestCapture,
+                              const SearchedList& capturesSearched,
+                              int                 bonus,
+                              int                 malus) {
+
+    CapturePieceToHistory& captureHistory = workerThread.captureHistory;
+    const Bitboard         threats        = pos.threats_by(ALL_PIECES);
+
+    if (bestCapture)
+        capture_entry(captureHistory, pos, bestCapture, threats) << bonus * 1423 / 1024;
+
     for (const Move move : capturesSearched)
         capture_entry(captureHistory, pos, move, threats) << -malus * 1380 / 1024;
 }
