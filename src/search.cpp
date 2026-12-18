@@ -1237,7 +1237,10 @@ moves_loop:  // When in check, search starts here
         if (!rootNode && pos.non_pawn_material(us) && !is_loss(bestValue))
         {
             // Skip quiet moves if movecount exceeds our threshold
-            if (moveCount >= (3 + depth * depth) / (2 - improving))
+            int lmpLimit = (3 + depth * depth) / (2 - improving);
+            if (!ss->inCheck)
+                lmpLimit = lmpLimit * (1024 + std::clamp(3 * (ss->staticEval - alpha) + 480, -512, 512)) / 1024;
+            if (moveCount >= lmpLimit)
                 mp.skip_quiet_moves();
 
             // Reduced depth of the next LMR search
