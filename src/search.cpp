@@ -1272,7 +1272,7 @@ moves_loop:  // When in check, search starts here
                             / 1024;
 
                 // Continuation history based pruning
-                if (history < -4346 * depth)
+                if (history < -(allNode ? 3708 : 5563) * depth)
                     continue;
 
                 history += 69 * mainHistory[us][move.raw()] / 32;
