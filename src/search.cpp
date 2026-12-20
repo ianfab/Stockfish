@@ -1254,6 +1254,8 @@ moves_loop:  // When in check, search starts here
         extension              = 0;
         const bool  capture    = pos.capture_stage(move);
         const bool  givesCheck = pos.gives_check(move);
+        const bool  threatened = bool(pos.threats_by(PAWN) & move.from_sq());
+        const bool  badSee     = !capture && !pos.see_ge(move, 0);
         const Piece movedPiece = pos.moved_piece(move);
 
         // Calculate new depth for this move
@@ -1473,6 +1475,12 @@ moves_loop:  // When in check, search starts here
             // When seeking a mate, reduce non-checking moves more and checking moves less
             if (seekMate && r > 0)
                 r += (givesCheck ? -r : r) / 4;
+
+            if (threatened)
+                r -= 1024;
+
+            if (badSee)
+                r += 1024;
         }
 
         // Apply the computed LMR
