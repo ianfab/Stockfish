@@ -945,7 +945,8 @@ Value Search::Worker::search(
     {
         // Case A: TT entry can produce a cutoff
         if ((ttData.bound & (ttData.value >= beta ? BOUND_LOWER : BOUND_UPPER))
-            && (cutNode == (ttData.value >= beta) || depth > 4))
+            && (cutNode == (ttData.value >= beta) || depth > 4)
+            && !(ttData.value < beta && ss->staticEval > beta - 30))
         {
             // If the ttMove is quiet, update move sorting heuristics on TT hit
             if (ttData.move && ttData.value >= beta)
