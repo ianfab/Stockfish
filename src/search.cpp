@@ -1309,7 +1309,7 @@ moves_loop:  // When in check, search starts here
                     Value futilityValue = ss->staticEval + 234 + 238 * lmrDepth
                                         + PieceValue[capturedPiece] + 117 * captHist / 1024;
 
-                    if (futilityValue <= alpha)
+                    if (!pos.see_ge(move, (alpha - futilityValue) / 8 + 1))
                         continue;
                 }
 
