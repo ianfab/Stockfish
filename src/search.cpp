@@ -1350,7 +1350,7 @@ moves_loop:  // When in check, search starts here
                 lmrDepth = std::max(lmrDepth, 0);
 
                 // Prune moves with negative SEE
-                if (!pos.see_ge(move, -25 * lmrDepth * lmrDepth))
+                if (!pos.see_ge(move, -10 * lmrDepth - 850 - (ss->staticEval - alpha) / 4))
                     continue;
             }
         }
