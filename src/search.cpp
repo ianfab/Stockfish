@@ -1295,7 +1295,7 @@ moves_loop:  // When in check, search starts here
                 mp.skip_quiet_moves();
 
             // Reduced depth of the next LMR search
-            int lmrDepth = newDepth - r / 1024;
+            int lmrDepth = newDepth - (r + allNode * r / 4) / 1024;
 
             if (capture || givesCheck)
             {
