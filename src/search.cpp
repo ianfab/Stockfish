@@ -1454,6 +1454,9 @@ moves_loop:  // When in check, search starts here
             if (cutNode)
                 r += 4267 + 1031 * !ttData.move;
 
+            if ((ttData.bound & BOUND_UPPER) && ttData.value <= alpha)
+                r += 768;
+
             // Increase reduction if ttMove is a capture
             if (ttCapture)
                 r += 1057;
