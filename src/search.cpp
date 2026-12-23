@@ -1117,7 +1117,10 @@ Value Search::Worker::search(
                              + std::abs(correctionValue) / 187260;
 
         if (eval - futilityMargin >= beta)
+        {
+            ++ss->cutoffCnt;
             return (702 * beta + 322 * eval) / 1024;
+        }
     }
 
     // Step 10. Null move search with verification search
