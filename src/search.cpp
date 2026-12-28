@@ -1385,6 +1385,9 @@ moves_loop:  // When in check, search starts here
                 extension =
                   1 + (value < singularBeta - doubleMargin) + (value < singularBeta - tripleMargin);
 
+                if (priorCapture && move.to_sq() == prevSq)
+                    extension = 1;
+
                 depth++;
             }
 
