@@ -866,6 +866,7 @@ Value Search::Worker::search(
 
     SearchedList capturesSearched;
     SearchedList quietsSearched;
+    bool         costlyExclusion = false;
 
     // Step 1. Initialize node
     ss->inCheck   = pos.checkers();
@@ -1370,9 +1371,12 @@ moves_loop:  // When in check, search starts here
               ttData.value - (947 * depth + 970 * (ss->ttPv && !PvNode) * depth) / 1024;
             Depth singularDepth = newDepth / 2;
 
-            ss->excludedMove = move;
+            const u64 exclusionStart = nodes;
+            ss->excludedMove         = move;
             value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
             ss->excludedMove = Move::none();
+
+            costlyExclusion = int(msb((nodes - exclusionStart) | 1)) > singularDepth / 2;
 
             if (value < singularBeta)
             {
@@ -1475,6 +1479,9 @@ moves_loop:  // When in check, search starts here
 
             if (!capture && alpha != -VALUE_INFINITE && !is_decisive(alpha))
                 r += 3 * std::clamp(alpha - eval, -64, 96);
+
+            if (costlyExclusion && move != ttData.move)
+                r += 1024;
 
             // Scale up reductions for expected ALL nodes
             if (allNode)
