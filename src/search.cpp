@@ -1235,7 +1235,8 @@ moves_loop:  // When in check, search starts here
 
     value = bestValue;
 
-    int moveCount = 0;
+    int moveCount       = 0;
+    int quietStatRecord = -VALUE_INFINITE * 4;
 
     // Step 14. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
@@ -1472,6 +1473,14 @@ moves_loop:  // When in check, search starts here
 
             // Decrease/increase reduction for moves with a good/bad history
             r -= ss->statScore * 429 / 4096;
+
+            if (!capture)
+            {
+                if (quietStatRecord != -VALUE_INFINITE * 4)
+                    r += 86 - 1024 * (ss->statScore > quietStatRecord);
+
+                quietStatRecord = std::max(quietStatRecord, ss->statScore);
+            }
 
             if (!capture && alpha != -VALUE_INFINITE && !is_decisive(alpha))
                 r += 3 * std::clamp(alpha - eval, -64, 96);
