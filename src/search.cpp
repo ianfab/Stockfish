@@ -1373,6 +1373,14 @@ moves_loop:  // When in check, search starts here
             value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
             ss->excludedMove = Move::none();
 
+            if (!ss->inCheck && value >= singularBeta && value > ss->staticEval
+                && !is_decisive(value))
+            {
+                const int bonus =
+                  std::min(int(value - ss->staticEval) * 704 / 1024, CORRECTION_HISTORY_LIMIT / 4);
+                update_correction_history(pos, ss, *this, 1098 * bonus / 1024);
+            }
+
             if (value < singularBeta)
             {
                 int corrValAdj   = std::abs(correctionValue) / 201447;
@@ -1396,14 +1404,6 @@ moves_loop:  // When in check, search starts here
             else if (value >= beta && !is_decisive(value))
             {
                 ttMoveHistory << -396 - 102 * depth;
-
-                if (!ss->inCheck && value > ss->staticEval)
-                {
-                    const int bonus =
-                      std::clamp(int(value - ss->staticEval) * 704 / 1024,
-                                 -CORRECTION_HISTORY_LIMIT / 4, CORRECTION_HISTORY_LIMIT / 4);
-                    update_correction_history(pos, ss, *this, 1098 * bonus / 1024);
-                }
 
                 return value;
             }
