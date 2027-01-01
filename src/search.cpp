@@ -1173,6 +1173,9 @@ Value Search::Worker::search(
     if (!allNode && depth >= 6 && !ttData.move)
         depth--;
 
+    if (!PvNode && !excludedMove && depth >= 4 && ss->staticEval > beta + 100)
+        depth--;
+
     for (PieceType pt = PAWN; pt <= KING; ++pt)
         for (Square s : {SQ_A1, SQ_A5})
         {
