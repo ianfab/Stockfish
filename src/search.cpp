@@ -1193,6 +1193,9 @@ Value Search::Worker::search(
             prefetch(&(*(ss - 2)->continuationHistory)[make_piece(us, pt)][s]);
         }
 
+    if (cutNode && !excludedMove && depth >= 9 && ss->staticEval < alpha)
+        depth--;
+
     // Step 12. ProbCut
     // If we have a good enough capture (or queen promotion) and a reduced search
     // returns a value much above beta, we can (almost) safely prune the previous move.
