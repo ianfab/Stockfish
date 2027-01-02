@@ -1401,8 +1401,8 @@ moves_loop:  // When in check, search starts here
                 int tripleMargin = 70 + 267 * PvNode - 198 * !ttCapture + 79 * ss->ttPv - corrValAdj
                                  - (ss->ply > rootDepth) * 42;
 
-                extension =
-                  1 + (value < singularBeta - doubleMargin) + (value < singularBeta - tripleMargin);
+                extension = 1 + (value < singularBeta - doubleMargin)
+                          + (value < singularBeta - tripleMargin && ttData.value >= alpha);
 
                 depth++;
             }
